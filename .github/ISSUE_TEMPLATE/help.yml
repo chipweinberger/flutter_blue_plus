@@ -46,6 +46,8 @@ body:
         - "Android"
         - "iOS"
         - "macOS"
+        - "Linux"
+        - "Windows"
         - "Web"
         - "All"
     validations:
@@ -54,7 +56,7 @@ body:
     id: os-version
     attributes:
       label: "OS Version"
-      description: "What version of iOS/Android/MacOS/Browser are you on?"
+      description: "Which OS or browser version are you using?"
       placeholder: "ex. iOS 17.3.1"
     validations:
       required: true
