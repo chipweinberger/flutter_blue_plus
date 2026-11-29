@@ -3,6 +3,8 @@ part of '../flutter_blue_plus_linux.dart';
 abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
   final _client = BlueZClient();
   final _deviceStates = <DeviceIdentifier, _BlueZDeviceState>{};
+  final _scanResultCounts = <DeviceIdentifier, int>{};
+  BmScanSettings? _scanSettings;
 
   BlueZAdapter? _adapter;
   StreamSubscription<List<String>>? _adapterSubscription;
@@ -21,6 +23,7 @@ abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
   final _onDescriptorWrittenController = StreamController<BmDescriptorData>.broadcast();
   final _onDiscoveredServicesController = StreamController<BmDiscoverServicesResult>.broadcast();
   final _onReadRssiController = StreamController<BmReadRssiResult>.broadcast();
+  final _onScanResponseController = StreamController<BmScanResponse>.broadcast();
   final _onTurnOnResponseController = StreamController<BmTurnOnResponse>.broadcast();
 
   // Initialization and event handling.
@@ -127,10 +130,48 @@ abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
     }
   }
 
+  void _publishScanResult(BlueZDevice device) {
+    final settings = _scanSettings;
+    if (settings == null) return;
+
+    final remoteId = device.remoteId;
+    final count = _scanResultCounts[remoteId] ?? 0;
+    if (count > 0 && !settings.continuousUpdates) return;
+    _scanResultCounts[remoteId] = count + 1;
+    if (settings.continuousUpdates && count % settings.continuousDivisor != 0) return;
+
+    _onScanResponseController.add(BmScanResponse(
+      advertisements: [
+        BmScanAdvertisement(
+          remoteId: remoteId,
+          platformName: device.name,
+          advName: null,
+          connectable: true,
+          txPowerLevel: device.txPower,
+          appearance: device.appearance,
+          manufacturerData: device.manufacturerData.map((id, value) => MapEntry(id.id, value)),
+          serviceData: device.serviceData.map((uuid, value) => MapEntry(Guid.fromBytes(uuid.value), value)),
+          serviceUuids: device.uuids.map((uuid) => Guid.fromBytes(uuid.value)).toList(),
+          rssi: device.rssi,
+        ),
+      ],
+      success: true,
+      errorCode: 0,
+      errorString: '',
+    ));
+  }
+
   void _onDevicePropertiesChanged(_BlueZDeviceState state, _BlueZDevicePropertyChanges changed) {
     final device = state.device;
     if (_logLevel == LogLevel.verbose) {
       _log('device ${state.remoteId} properties changed $changed');
+    }
+    // BlueZ can keep Device objects between scans and report new advertisements as property updates.
+    if ((changed.contains(_BlueZDeviceProperty.rssi) && device.rssi != 0) ||
+        changed.contains(_BlueZDeviceProperty.manufacturerData) ||
+        changed.contains(_BlueZDeviceProperty.serviceData) ||
+        changed.contains(_BlueZDeviceProperty.advertisingData)) {
+      _publishScanResult(device);
     }
     if (changed.contains(_BlueZDeviceProperty.connected)) {
       _onConnectionStateChangedController.add(BmConnectionStateResponse(
@@ -187,6 +228,7 @@ abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
       onError: _onStreamError,
     );
     _listenToCharacteristics(state);
+    _publishScanResult(device);
   }
 
   Future<void> _initFlutterBluePlus() async {
@@ -278,41 +320,7 @@ abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
 
   @override
   Stream<BmScanResponse> get onScanResponse {
-    return _client.deviceAdded.map(
-      (device) {
-        return BmScanResponse(
-          advertisements: [
-            BmScanAdvertisement(
-              remoteId: device.remoteId,
-              platformName: device.name,
-              advName: null,
-              connectable: true,
-              txPowerLevel: device.txPower,
-              appearance: device.appearance,
-              manufacturerData: device.manufacturerData.map(
-                (id, value) {
-                  return MapEntry(id.id, value);
-                },
-              ),
-              serviceData: device.serviceData.map(
-                (uuid, value) {
-                  return MapEntry(Guid.fromBytes(uuid.value), value);
-                },
-              ),
-              serviceUuids: device.uuids.map(
-                (uuid) {
-                  return Guid.fromBytes(uuid.value);
-                },
-              ).toList(),
-              rssi: device.rssi,
-            ),
-          ],
-          success: true,
-          errorCode: 0,
-          errorString: '',
-        );
-      },
-    );
+    return _onScanResponseController.stream;
   }
 
   @override

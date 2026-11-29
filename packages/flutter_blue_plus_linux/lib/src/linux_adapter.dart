@@ -94,9 +94,17 @@ base mixin _AdapterOperations on _LinuxBackend {
           return uuid.str128;
         },
       ).toList(),
+      duplicateData: request.continuousUpdates ? true : null,
     );
 
-    await adapter.startDiscovery();
+    _scanResultCounts.clear();
+    _scanSettings = request;
+    try {
+      await adapter.startDiscovery();
+    } catch (_) {
+      _scanSettings = null;
+      rethrow;
+    }
 
     return true;
   }
@@ -105,6 +113,8 @@ base mixin _AdapterOperations on _LinuxBackend {
   Future<bool> stopScan(
     BmStopScanRequest request,
   ) async {
+    _scanSettings = null;
+    _scanResultCounts.clear();
     await _initFlutterBluePlus();
 
     final adapter = _client.adapters.firstOrNull;
