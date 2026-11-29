@@ -137,6 +137,11 @@ abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
     final remoteId = device.remoteId;
     final count = _scanResultCounts[remoteId] ?? 0;
     if (count > 0 && !settings.continuousUpdates) return;
+
+    // BlueZ merges discovery filters across clients, so check UUIDs before counting the result.
+    final serviceUuids = device.uuids.map((uuid) => Guid.fromBytes(uuid.value)).toList();
+    if (settings.withServices.isNotEmpty && !serviceUuids.any(settings.withServices.contains)) return;
+
     _scanResultCounts[remoteId] = count + 1;
     if (settings.continuousUpdates && count % settings.continuousDivisor != 0) return;
 
@@ -151,7 +156,7 @@ abstract base class _LinuxBackend extends FlutterBluePlusPlatform {
           appearance: device.appearance,
           manufacturerData: device.manufacturerData.map((id, value) => MapEntry(id.id, value)),
           serviceData: device.serviceData.map((uuid, value) => MapEntry(Guid.fromBytes(uuid.value), value)),
-          serviceUuids: device.uuids.map((uuid) => Guid.fromBytes(uuid.value)).toList(),
+          serviceUuids: serviceUuids,
           rssi: device.rssi,
         ),
       ],
