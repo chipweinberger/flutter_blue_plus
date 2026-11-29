@@ -1,3 +1,7 @@
+## 9.0.6
+* **[Fix]** Rediscover devices on repeat scans and apply `withServices` to cached device updates (#1351)
+* **[Improve]** Process advertisement updates when `continuousUpdates` is enabled and sample them using `continuousDivisor` (#1351)
+
 ## 9.0.5
 * **[Fix]** Select the correct characteristic when characteristic or service UUIDs repeat (#1345)
 * **[Fix]** Prevent service discovery from blocking disconnects and other platform calls (#1346)

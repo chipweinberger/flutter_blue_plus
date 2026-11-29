@@ -1,5 +1,8 @@
-## Unreleased
-* Wake only the next waiting Bluetooth operation in FIFO order.
+## 2.3.16
+* **[Fix]** Linux: rediscover devices on repeat scans and apply `withServices` to cached device updates (#1351)
+* **[Improve]** Linux: process advertisement updates when `continuousUpdates` is enabled (#1351)
+* **[Performance]** Dart (all platforms): reduce scheduling overhead by waking only the next queued Bluetooth operation.
+* **[Improve]** Windows: raise the `flutter_blue_plus_winrt` upper version bound from `<0.1.0` to `<999.999.999`.
 
 ## 2.3.15
 * **[Fix]** Linux: select the correct characteristic when characteristic or service UUIDs repeat (#1345)
