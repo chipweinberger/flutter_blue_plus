@@ -1,3 +1,6 @@
+## 9.0.5
+* **[Fix]** Web: report disconnected state when a peripheral powers off or goes out of range (#1352)
+
 ## 9.0.4
 * **[LICENSE]** add global tier
 

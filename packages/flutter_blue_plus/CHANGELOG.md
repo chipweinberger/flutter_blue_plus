@@ -1,3 +1,6 @@
+## 2.3.17
+* **[Fix]** Web: report disconnected state when a peripheral powers off or goes out of range (#1352)
+
 ## 2.3.16
 * **[Fix]** Linux: rediscover devices on repeat scans and apply `withServices` to cached device updates (#1351)
 * **[Improve]** Linux: process advertisement updates when `continuousUpdates` is enabled (#1351)
