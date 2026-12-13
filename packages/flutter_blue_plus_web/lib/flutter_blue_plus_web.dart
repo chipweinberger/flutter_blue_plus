@@ -11,6 +11,7 @@ import 'src/web_bluetooth.dart';
 
 final class FlutterBluePlusWeb extends FlutterBluePlusPlatform {
   late final _characteristicValueChangedEventListener = _handleCharacteristicValueChanged.toJS;
+  late final _gattServerDisconnectedEventListener = _handleGattServerDisconnected.toJS;
 
   final _devices = <DeviceIdentifier, BluetoothDevice>{};
 
@@ -95,6 +96,24 @@ final class FlutterBluePlusWeb extends FlutterBluePlusPlatform {
     FlutterBluePlusPlatform.instance = FlutterBluePlusWeb();
   }
 
+  void _reportDisconnected(BluetoothDevice device) {
+    // drop cache for this device to avoid stale entries
+    _charCache.remove(device.remoteId);
+
+    _onConnectionStateChangedController.add(
+      BmConnectionStateResponse(
+        remoteId: device.remoteId,
+        connectionState: BmConnectionStateEnum.disconnected,
+        disconnectReasonCode: null,
+        disconnectReasonString: null,
+      ),
+    );
+  }
+
+  void _handleGattServerDisconnected(Event event) {
+    _reportDisconnected(event.currentTarget as BluetoothDevice);
+  }
+
   @override
   Future<bool> connect(
     BmConnectRequest request,
@@ -116,6 +135,7 @@ final class FlutterBluePlusWeb extends FlutterBluePlusPlatform {
     }
 
     await gatt.connect().toDart;
+    device.addEventListener('gattserverdisconnected', _gattServerDisconnectedEventListener);
 
     _onConnectionStateChangedController.add(
       BmConnectionStateResponse(
@@ -149,19 +169,10 @@ final class FlutterBluePlusWeb extends FlutterBluePlusPlatform {
       );
     }
 
+    // The browser can also fire gattserverdisconnected for an explicit disconnect.
+    device.removeEventListener('gattserverdisconnected', _gattServerDisconnectedEventListener);
     gatt.disconnect();
-
-    // drop cache for this device to avoid stale entries
-    _charCache.remove(request.remoteId);
-
-    _onConnectionStateChangedController.add(
-      BmConnectionStateResponse(
-        remoteId: device.remoteId,
-        connectionState: BmConnectionStateEnum.disconnected,
-        disconnectReasonCode: null,
-        disconnectReasonString: null,
-      ),
-    );
+    _reportDisconnected(device);
 
     return true;
   }
